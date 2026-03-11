@@ -43,16 +43,8 @@ python -m uvicorn app:app --host 0.0.0.0 --port 8000
 
 Mở trình duyệt: **http://localhost:8000** 🎉
 
-## 📹 Chưa có camera? Dùng RTSP giả lập
 
-Nếu chưa có camera thật, dùng Docker + [MediaMTX](https://github.com/bluenviron/mediamtx):
-
-```bash
-docker compose up -d
-# Stream sẽ có tại: rtsp://127.0.0.1:8554/cam0
-```
-
-Hoặc nhập RTSP URL trực tiếp trên giao diện web (mục **📡 Luồng RTSP**).
+Nhập RTSP URL trực tiếp trên giao diện web
 
 ## 🏗️ Kiến trúc
 
