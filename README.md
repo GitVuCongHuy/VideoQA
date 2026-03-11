@@ -4,12 +4,12 @@ Hệ thống giám sát camera AI — tự động phát hiện sự kiện bấ
 
 ## ✨ Tính năng chính
 
-- 🎯 **Phát hiện sự kiện real-time** — đánh nhau, cháy, xâm nhập, hành vi khả nghi
-- 🤖 **AI Vision + Reasoning** — Gemini VLM mô tả frame, LLM phân tích tìm sự kiện
-- 🎬 **Tự động cắt clip** — MP4 H.264 tương thích browser
-- 🌐 **Web dashboard** — dark mode, SSE push real-time, thông báo âm thanh
-- 💬 **Hỏi đáp tự nhiên** — "Hôm nay có cháy không?" → AI truy vấn DB trả lời
-- 📡 **Đổi camera trực tiếp** — nhập RTSP URL trên web, không cần restart
+-  **Phát hiện sự kiện real-time** — đánh nhau, cháy, xâm nhập, hành vi khả nghi
+-  **AI Vision + Reasoning** — Gemini VLM mô tả frame, LLM phân tích tìm sự kiện
+-  **Tự động cắt clip** — MP4 H.264 tương thích browser
+-  **Web dashboard** — dark mode, SSE push real-time, thông báo âm thanh
+-  **Hỏi đáp tự nhiên** — "Hôm nay có cháy không?" → AI truy vấn DB trả lời
+-  **Đổi camera trực tiếp** — nhập RTSP URL trên web, không cần restart
 
 ## 🚀 Cài đặt (3 bước)
 
