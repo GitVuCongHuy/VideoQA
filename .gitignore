@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+*.pyo
+surveillance.db
+clips/
+frames/
+.env

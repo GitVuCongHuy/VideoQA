@@ -1,0 +1,9 @@
+fastapi
+uvicorn
+google-genai
+opencv-python
+numpy
+Pillow
+imageio
+imageio-ffmpeg
+av

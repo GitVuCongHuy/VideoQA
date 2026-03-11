@@ -86,5 +86,16 @@ def query_sql(sql: str) -> list:
             conn.close()
 
 
+def delete_event(event_id: int) -> bool:
+    """Xóa 1 event theo ID. Trả về True nếu xóa thành công."""
+    with _lock:
+        conn = sqlite3.connect(str(DB_PATH))
+        cur = conn.execute("DELETE FROM events WHERE id = ?", (event_id,))
+        deleted = cur.rowcount > 0
+        conn.commit()
+        conn.close()
+    return deleted
+
+
 # Auto-init khi import
 init_db()

@@ -1,12 +1,21 @@
 <!DOCTYPE html>
 <html lang="vi">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Surveillance Intelligence</title>
+    <meta name="description"
+        content="AI-powered CCTV surveillance system with real-time event detection and natural language query">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <style>
-        *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+        *,
+        *::before,
+        *::after {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
 
         :root {
             --bg-primary: #0a0e17;
@@ -34,12 +43,14 @@
             overflow-x: hidden;
         }
 
-        /* Background gradient animation */
         body::before {
             content: '';
             position: fixed;
-            top: 0; left: 0; right: 0; bottom: 0;
-            background: 
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background:
                 radial-gradient(ellipse at 20% 50%, rgba(59, 130, 246, 0.08) 0%, transparent 50%),
                 radial-gradient(ellipse at 80% 20%, rgba(139, 92, 246, 0.06) 0%, transparent 50%),
                 radial-gradient(ellipse at 50% 80%, rgba(6, 182, 212, 0.05) 0%, transparent 50%);
@@ -47,17 +58,20 @@
             z-index: 0;
         }
 
-        .app { position: relative; z-index: 1; }
+        .app {
+            position: relative;
+            z-index: 1;
+        }
 
         /* ==================== HEADER ==================== */
         .header {
-            padding: 20px 32px;
+            padding: 16px 28px;
             display: flex;
             align-items: center;
             justify-content: space-between;
             border-bottom: 1px solid var(--border);
             backdrop-filter: blur(20px);
-            background: rgba(10, 14, 23, 0.8);
+            background: rgba(10, 14, 23, 0.85);
             position: sticky;
             top: 0;
             z-index: 100;
@@ -70,72 +84,140 @@
         }
 
         .logo {
-            width: 40px; height: 40px;
+            width: 38px;
+            height: 38px;
             background: linear-gradient(135deg, var(--accent-blue), var(--accent-cyan));
             border-radius: 10px;
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 20px;
+            font-size: 18px;
             box-shadow: 0 4px 15px rgba(59, 130, 246, 0.3);
         }
 
         .header h1 {
-            font-size: 20px;
+            font-size: 18px;
             font-weight: 600;
             background: linear-gradient(135deg, var(--text-primary), var(--accent-cyan));
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
         }
 
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
         .status-badge {
             display: flex;
             align-items: center;
             gap: 8px;
-            padding: 6px 14px;
+            padding: 5px 12px;
             background: var(--bg-card);
             border: 1px solid var(--border);
             border-radius: 20px;
-            font-size: 13px;
+            font-size: 12px;
             font-weight: 500;
         }
 
         .status-dot {
-            width: 8px; height: 8px;
+            width: 8px;
+            height: 8px;
             border-radius: 50%;
             background: var(--accent-green);
             animation: pulse 2s ease-in-out infinite;
         }
 
-        .status-dot.idle { background: var(--text-secondary); animation: none; }
-        .status-dot.active { background: var(--accent-green); }
-        .status-dot.alert { background: var(--accent-red); animation: pulse-fast 0.5s ease-in-out infinite; }
+        .status-dot.idle {
+            background: var(--text-secondary);
+            animation: none;
+        }
 
-        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
-        @keyframes pulse-fast { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.5; transform: scale(1.3); } }
+        .status-dot.active {
+            background: var(--accent-green);
+        }
+
+        .status-dot.alert {
+            background: var(--accent-red);
+            animation: pulse-fast 0.5s ease-in-out infinite;
+        }
+
+        .status-dot.cooldown {
+            background: var(--accent-orange);
+        }
+
+        .sse-indicator {
+            font-size: 11px;
+            padding: 3px 10px;
+            border-radius: 12px;
+            font-weight: 500;
+        }
+
+        .sse-indicator.connected {
+            background: rgba(16, 185, 129, 0.15);
+            color: var(--accent-green);
+        }
+
+        .sse-indicator.disconnected {
+            background: rgba(239, 68, 68, 0.15);
+            color: var(--accent-red);
+        }
+
+        @keyframes pulse {
+
+            0%,
+            100% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.4;
+            }
+        }
+
+        @keyframes pulse-fast {
+
+            0%,
+            100% {
+                opacity: 1;
+                transform: scale(1);
+            }
+
+            50% {
+                opacity: 0.5;
+                transform: scale(1.3);
+            }
+        }
 
         /* ==================== MAIN LAYOUT ==================== */
         .main {
             display: grid;
-            grid-template-columns: 1fr 420px;
+            grid-template-columns: 1fr 400px;
             gap: 0;
-            min-height: calc(100vh - 81px);
+            min-height: calc(100vh - 70px);
         }
 
         /* ==================== LEFT: EVENT FEED ==================== */
         .feed-panel {
-            padding: 24px 32px;
+            padding: 20px 28px;
             overflow-y: auto;
-            max-height: calc(100vh - 81px);
+            max-height: calc(100vh - 70px);
+        }
+
+        .feed-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 16px;
         }
 
         .section-title {
-            font-size: 14px;
+            font-size: 13px;
             font-weight: 600;
             text-transform: uppercase;
             letter-spacing: 1px;
             color: var(--text-secondary);
-            margin-bottom: 16px;
             display: flex;
             align-items: center;
             gap: 8px;
@@ -149,13 +231,33 @@
             font-size: 11px;
         }
 
-        .event-list { display: flex; flex-direction: column; gap: 12px; }
+        .clear-btn {
+            font-size: 11px;
+            padding: 4px 10px;
+            background: transparent;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            color: var(--text-secondary);
+            cursor: pointer;
+            font-family: inherit;
+        }
+
+        .clear-btn:hover {
+            border-color: var(--accent-red);
+            color: var(--accent-red);
+        }
+
+        .event-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
 
         .event-card {
             background: var(--bg-card);
             border: 1px solid var(--border);
             border-radius: 12px;
-            padding: 16px 20px;
+            padding: 14px 18px;
             cursor: pointer;
             transition: all 0.2s ease;
             position: relative;
@@ -165,16 +267,33 @@
         .event-card::before {
             content: '';
             position: absolute;
-            left: 0; top: 0; bottom: 0;
+            left: 0;
+            top: 0;
+            bottom: 0;
             width: 3px;
             border-radius: 3px 0 0 3px;
         }
 
-        .event-card.fighting::before { background: var(--accent-red); }
-        .event-card.fire::before { background: var(--accent-orange); }
-        .event-card.fall::before { background: var(--accent-purple); }
-        .event-card.intrusion::before { background: var(--accent-blue); }
-        .event-card.suspicious::before, .event-card.other::before { background: var(--text-secondary); }
+        .event-card.fighting::before {
+            background: var(--accent-red);
+        }
+
+        .event-card.fire::before {
+            background: var(--accent-orange);
+        }
+
+        .event-card.fall::before {
+            background: var(--accent-purple);
+        }
+
+        .event-card.intrusion::before {
+            background: var(--accent-blue);
+        }
+
+        .event-card.suspicious::before,
+        .event-card.other::before {
+            background: var(--text-secondary);
+        }
 
         .event-card:hover {
             background: var(--bg-card-hover);
@@ -183,25 +302,69 @@
             box-shadow: var(--shadow);
         }
 
+        .event-card:hover .delete-btn {
+            opacity: 1;
+        }
+
+        .delete-btn {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: rgba(239, 68, 68, 0.15);
+            border: none;
+            color: var(--accent-red);
+            cursor: pointer;
+            width: 24px;
+            height: 24px;
+            border-radius: 6px;
+            font-size: 14px;
+            opacity: 0;
+            transition: opacity 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .delete-btn:hover {
+            background: rgba(239, 68, 68, 0.3);
+        }
+
+        .event-card.selected {
+            border-color: var(--accent-cyan);
+            background: var(--bg-card-hover);
+        }
+
         .event-card.new-event {
-            animation: slideIn 0.4s ease-out, glow 2s ease-out;
+            animation: slideIn 0.4s ease-out, glowPulse 2s ease-out;
         }
 
         @keyframes slideIn {
-            from { opacity: 0; transform: translateY(-20px); }
-            to { opacity: 1; transform: translateY(0); }
+            from {
+                opacity: 0;
+                transform: translateX(-30px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
         }
 
-        @keyframes glow {
-            0% { box-shadow: 0 0 20px rgba(239, 68, 68, 0.4); }
-            100% { box-shadow: none; }
+        @keyframes glowPulse {
+            0% {
+                box-shadow: 0 0 20px rgba(239, 68, 68, 0.4);
+            }
+
+            100% {
+                box-shadow: none;
+            }
         }
 
         .event-header {
             display: flex;
             align-items: center;
             justify-content: space-between;
-            margin-bottom: 8px;
+            margin-bottom: 6px;
         }
 
         .event-type-badge {
@@ -213,20 +376,39 @@
             border-radius: 6px;
         }
 
-        .event-type-badge.fighting { background: rgba(239, 68, 68, 0.15); color: var(--accent-red); }
-        .event-type-badge.fire { background: rgba(245, 158, 11, 0.15); color: var(--accent-orange); }
-        .event-type-badge.fall { background: rgba(139, 92, 246, 0.15); color: var(--accent-purple); }
-        .event-type-badge.intrusion { background: rgba(59, 130, 246, 0.15); color: var(--accent-blue); }
-        .event-type-badge.suspicious, .event-type-badge.other { background: rgba(136, 146, 168, 0.15); color: var(--text-secondary); }
+        .event-type-badge.fighting {
+            background: rgba(239, 68, 68, 0.15);
+            color: var(--accent-red);
+        }
+
+        .event-type-badge.fire {
+            background: rgba(245, 158, 11, 0.15);
+            color: var(--accent-orange);
+        }
+
+        .event-type-badge.fall {
+            background: rgba(139, 92, 246, 0.15);
+            color: var(--accent-purple);
+        }
+
+        .event-type-badge.intrusion {
+            background: rgba(59, 130, 246, 0.15);
+            color: var(--accent-blue);
+        }
+
+        .event-type-badge.suspicious,
+        .event-type-badge.other {
+            background: rgba(136, 146, 168, 0.15);
+            color: var(--text-secondary);
+        }
 
         .event-time {
-            font-size: 12px;
+            font-size: 11px;
             color: var(--text-secondary);
-            font-weight: 500;
         }
 
         .event-desc {
-            font-size: 14px;
+            font-size: 13px;
             color: var(--text-primary);
             line-height: 1.5;
         }
@@ -234,14 +416,15 @@
         .event-meta {
             display: flex;
             align-items: center;
-            gap: 16px;
-            margin-top: 10px;
-            font-size: 12px;
+            gap: 14px;
+            margin-top: 8px;
+            font-size: 11px;
             color: var(--text-secondary);
         }
 
         .confidence-bar {
-            width: 60px; height: 4px;
+            width: 50px;
+            height: 3px;
             background: var(--border);
             border-radius: 2px;
             overflow: hidden;
@@ -250,7 +433,6 @@
         .confidence-fill {
             height: 100%;
             border-radius: 2px;
-            background: var(--accent-green);
             transition: width 0.3s ease;
         }
 
@@ -260,21 +442,26 @@
             color: var(--text-secondary);
         }
 
-        .empty-state svg { margin-bottom: 16px; opacity: 0.3; }
-        .empty-state h3 { font-size: 16px; margin-bottom: 6px; color: var(--text-primary); }
-        .empty-state p { font-size: 14px; }
+        .empty-state h3 {
+            font-size: 15px;
+            margin-bottom: 4px;
+            color: var(--text-primary);
+        }
 
-        /* ==================== RIGHT: QUERY + VIDEO ==================== */
+        .empty-state p {
+            font-size: 13px;
+        }
+
+        /* ==================== RIGHT PANEL ==================== */
         .right-panel {
             border-left: 1px solid var(--border);
             display: flex;
             flex-direction: column;
-            max-height: calc(100vh - 81px);
+            max-height: calc(100vh - 70px);
         }
 
-        /* Video Player */
         .video-section {
-            padding: 20px;
+            padding: 16px;
             border-bottom: 1px solid var(--border);
         }
 
@@ -282,11 +469,10 @@
             background: #000;
             border-radius: 10px;
             overflow: hidden;
-            aspect-ratio: 4/3;
+            aspect-ratio: 16/9;
             display: flex;
             align-items: center;
             justify-content: center;
-            position: relative;
         }
 
         .video-container video {
@@ -297,25 +483,77 @@
 
         .video-placeholder {
             color: var(--text-secondary);
-            font-size: 14px;
+            font-size: 13px;
             text-align: center;
         }
 
-        .video-placeholder svg { margin-bottom: 10px; opacity: 0.2; }
-
         .video-info {
-            margin-top: 12px;
-            font-size: 12px;
+            margin-top: 10px;
+            font-size: 11px;
             color: var(--text-secondary);
-            display: none;
+            line-height: 1.5;
         }
 
-        .video-info.visible { display: block; }
+        /* RTSP Input */
+        .rtsp-section {
+            padding: 12px 16px;
+            border-bottom: 1px solid var(--border);
+        }
 
-        /* Query Section */
+        .rtsp-input-wrap {
+            display: flex;
+            gap: 6px;
+        }
+
+        .rtsp-input {
+            flex: 1;
+            padding: 7px 12px;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: var(--text-primary);
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            outline: none;
+        }
+
+        .rtsp-input:focus {
+            border-color: var(--accent-cyan);
+        }
+
+        .rtsp-btn {
+            padding: 7px 12px;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: var(--accent-cyan);
+            font-family: inherit;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .rtsp-btn:hover {
+            border-color: var(--accent-cyan);
+            background: rgba(6, 182, 212, 0.1);
+        }
+
+        .rtsp-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .rtsp-status {
+            font-size: 11px;
+            color: var(--text-secondary);
+            margin-top: 6px;
+        }
+
+        /* Query */
         .query-section {
             flex: 1;
-            padding: 20px;
+            padding: 16px;
             display: flex;
             flex-direction: column;
             overflow: hidden;
@@ -324,55 +562,63 @@
         .query-input-wrap {
             display: flex;
             gap: 8px;
-            margin-bottom: 16px;
+            margin-bottom: 12px;
         }
 
         .query-input {
             flex: 1;
-            padding: 10px 16px;
+            padding: 9px 14px;
             background: var(--bg-secondary);
             border: 1px solid var(--border);
             border-radius: 10px;
             color: var(--text-primary);
             font-family: inherit;
-            font-size: 14px;
+            font-size: 13px;
             outline: none;
-            transition: border-color 0.2s;
         }
 
-        .query-input:focus { border-color: var(--accent-blue); }
-        .query-input::placeholder { color: var(--text-secondary); }
+        .query-input:focus {
+            border-color: var(--accent-blue);
+        }
+
+        .query-input::placeholder {
+            color: var(--text-secondary);
+        }
 
         .query-btn {
-            padding: 10px 18px;
+            padding: 9px 16px;
             background: linear-gradient(135deg, var(--accent-blue), var(--accent-cyan));
             border: none;
             border-radius: 10px;
             color: white;
             font-family: inherit;
-            font-size: 14px;
+            font-size: 13px;
             font-weight: 600;
             cursor: pointer;
-            transition: opacity 0.2s, transform 0.1s;
             white-space: nowrap;
         }
 
-        .query-btn:hover { opacity: 0.9; }
-        .query-btn:active { transform: scale(0.97); }
-        .query-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        .query-btn:hover {
+            opacity: 0.9;
+        }
+
+        .query-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
 
         .query-results {
             flex: 1;
             overflow-y: auto;
             display: flex;
             flex-direction: column;
-            gap: 12px;
+            gap: 10px;
         }
 
         .query-bubble {
-            padding: 12px 16px;
+            padding: 10px 14px;
             border-radius: 10px;
-            font-size: 14px;
+            font-size: 13px;
             line-height: 1.6;
             max-width: 100%;
         }
@@ -388,12 +634,12 @@
             border: 1px solid var(--border);
         }
 
-        .query-bubble.ai .sql-tag {
-            font-size: 11px;
+        .query-bubble .sql-tag {
+            font-size: 10px;
             color: var(--accent-cyan);
             font-family: 'Courier New', monospace;
-            margin-top: 8px;
-            padding: 6px 10px;
+            margin-top: 6px;
+            padding: 5px 8px;
             background: rgba(6, 182, 212, 0.05);
             border-radius: 6px;
             display: block;
@@ -403,29 +649,45 @@
         .typing-indicator {
             display: inline-flex;
             gap: 4px;
-            padding: 12px 16px;
+            padding: 10px 14px;
         }
 
         .typing-indicator span {
-            width: 6px; height: 6px;
+            width: 5px;
+            height: 5px;
             background: var(--text-secondary);
             border-radius: 50%;
             animation: typing 1.4s infinite;
         }
 
-        .typing-indicator span:nth-child(2) { animation-delay: 0.2s; }
-        .typing-indicator span:nth-child(3) { animation-delay: 0.4s; }
-
-        @keyframes typing {
-            0%, 80%, 100% { transform: translateY(0); opacity: 0.3; }
-            40% { transform: translateY(-6px); opacity: 1; }
+        .typing-indicator span:nth-child(2) {
+            animation-delay: 0.2s;
         }
 
-        /* Notification toast */
+        .typing-indicator span:nth-child(3) {
+            animation-delay: 0.4s;
+        }
+
+        @keyframes typing {
+
+            0%,
+            80%,
+            100% {
+                transform: translateY(0);
+                opacity: 0.3;
+            }
+
+            40% {
+                transform: translateY(-5px);
+                opacity: 1;
+            }
+        }
+
+        /* Toast */
         .toast-container {
             position: fixed;
-            top: 90px;
-            right: 24px;
+            top: 80px;
+            right: 20px;
             z-index: 1000;
             display: flex;
             flex-direction: column;
@@ -436,87 +698,132 @@
             background: var(--bg-card);
             border: 1px solid var(--accent-red);
             border-radius: 10px;
-            padding: 12px 20px;
-            box-shadow: 0 8px 32px rgba(239, 68, 68, 0.2);
-            animation: toastIn 0.3s ease-out, toastOut 0.3s ease-in 4.7s forwards;
+            padding: 10px 16px;
+            box-shadow: 0 8px 32px rgba(239, 68, 68, 0.25);
+            animation: toastIn 0.3s ease-out;
             display: flex;
             align-items: center;
             gap: 10px;
-            font-size: 14px;
+            font-size: 13px;
             cursor: pointer;
-            min-width: 300px;
+            min-width: 280px;
         }
 
-        .toast .alert-icon { font-size: 20px; }
+        @keyframes toastIn {
+            from {
+                opacity: 0;
+                transform: translateX(60px);
+            }
 
-        @keyframes toastIn { from { opacity: 0; transform: translateX(60px); } to { opacity: 1; transform: translateX(0); } }
-        @keyframes toastOut { from { opacity: 1; } to { opacity: 0; transform: translateX(60px); } }
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+
+        .toast-exit {
+            animation: toastOut 0.3s ease-in forwards;
+        }
+
+        @keyframes toastOut {
+            from {
+                opacity: 1;
+            }
+
+            to {
+                opacity: 0;
+                transform: translateX(60px);
+            }
+        }
 
         /* Scrollbar */
-        ::-webkit-scrollbar { width: 6px; }
-        ::-webkit-scrollbar-track { background: transparent; }
-        ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
-        ::-webkit-scrollbar-thumb:hover { background: var(--text-secondary); }
+        ::-webkit-scrollbar {
+            width: 5px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: var(--border);
+            border-radius: 3px;
+        }
 
         /* Responsive */
         @media (max-width: 900px) {
-            .main { grid-template-columns: 1fr; }
-            .right-panel { border-left: none; border-top: 1px solid var(--border); max-height: none; }
+            .main {
+                grid-template-columns: 1fr;
+            }
+
+            .right-panel {
+                border-left: none;
+                border-top: 1px solid var(--border);
+                max-height: none;
+            }
         }
     </style>
 </head>
+
 <body>
     <div class="app">
-        <!-- HEADER -->
         <header class="header">
             <div class="header-left">
                 <div class="logo">🛡️</div>
                 <h1>Surveillance Intelligence</h1>
             </div>
-            <div class="status-badge">
-                <div class="status-dot" id="statusDot"></div>
-                <span id="statusText">Connecting...</span>
+            <div class="header-right">
+                <span class="sse-indicator disconnected" id="sseIndicator">● Đang kết nối...</span>
+                <div class="status-badge">
+                    <div class="status-dot" id="statusDot"></div>
+                    <span id="statusText">...</span>
+                </div>
             </div>
         </header>
 
-        <!-- MAIN -->
         <div class="main">
             <!-- LEFT: EVENT FEED -->
             <div class="feed-panel">
-                <div class="section-title">
-                    🔔 Sự kiện phát hiện
-                    <span class="event-count" id="eventCount">0</span>
-                </div>
-                <div class="event-list" id="eventList">
-                    <div class="empty-state" id="emptyState">
-                        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
-                        <h3>Đang giám sát...</h3>
-                        <p>Sự kiện bất thường sẽ hiển thị tại đây</p>
+                <div class="feed-header">
+                    <div class="section-title">
+                        🔔 Sự kiện phát hiện
+                        <span class="event-count" id="eventCount">0</span>
                     </div>
                 </div>
+                <div id="emptyState" class="empty-state">
+                    <h3>Đang giám sát...</h3>
+                    <p>Sự kiện sẽ tự động hiển thị khi phát hiện</p>
+                </div>
+                <div class="event-list" id="eventList"></div>
             </div>
 
             <!-- RIGHT: VIDEO + QUERY -->
             <div class="right-panel">
-                <!-- Video Player -->
                 <div class="video-section">
                     <div class="section-title">▶️ Video sự kiện</div>
                     <div class="video-container" id="videoContainer">
                         <div class="video-placeholder" id="videoPlaceholder">
-                            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M10 9l5 3-5 3V9z"/></svg>
                             <p>Chọn sự kiện để xem video</p>
                         </div>
                         <video id="videoPlayer" controls style="display:none"></video>
                     </div>
-                    <div class="video-info" id="videoInfo"></div>
+                    <div class="video-info" id="videoInfo" style="display:none"></div>
                 </div>
 
-                <!-- Query -->
+                <!-- RTSP Input -->
+                <div class="rtsp-section">
+                    <div class="section-title">📡 Luồng RTSP</div>
+                    <div class="rtsp-input-wrap">
+                        <input type="text" class="rtsp-input" id="rtspInput" placeholder="rtsp://ip:port/stream">
+                        <button class="rtsp-btn" id="rtspBtn" onclick="changeRtsp()">Kết nối</button>
+                    </div>
+                    <div class="rtsp-status" id="rtspStatus"></div>
+                </div>
                 <div class="query-section">
                     <div class="section-title">💬 Hỏi đáp</div>
                     <div class="query-input-wrap">
                         <input type="text" class="query-input" id="queryInput"
-                               placeholder="Hôm nay có đánh nhau không?">
+                            placeholder="Hôm nay có đánh nhau không?">
                         <button class="query-btn" id="queryBtn" onclick="sendQuery()">Hỏi</button>
                     </div>
                     <div class="query-results" id="queryResults"></div>
@@ -525,7 +832,6 @@
         </div>
     </div>
 
-    <!-- Toast Container -->
     <div class="toast-container" id="toastContainer"></div>
 
     <script>
@@ -533,31 +839,37 @@
         // STATE
         // ==========================================
         let events = [];
-        let sseRetryCount = 0;
+        let selectedIndex = -1;
+
+        const TYPE_LABELS = {
+            fighting: '⚔️ Đánh nhau', fire: '🔥 Cháy/Lửa', fall: '🤕 Ngã',
+            intrusion: '🚪 Xâm nhập', suspicious: '⚠️ Khả nghi', other: '📌 Khác'
+        };
 
         // ==========================================
-        // LOAD EXISTING EVENTS
+        // LOAD EXISTING EVENTS ON PAGE LOAD
         // ==========================================
         async function loadEvents() {
             try {
                 const res = await fetch('/api/events?limit=50');
-                const data = await res.json();
-                events = data;
-                renderEvents();
+                events = await res.json();
+                renderAllEvents();
             } catch (e) {
-                console.error('Failed to load events:', e);
+                console.error('Load events failed:', e);
             }
         }
 
         // ==========================================
-        // SSE (Real-time notifications)
+        // SSE — AUTO-UPDATE (no refresh needed!)
         // ==========================================
         function connectSSE() {
+            const indicator = document.getElementById('sseIndicator');
             const source = new EventSource('/api/events/stream');
 
             source.onopen = () => {
-                sseRetryCount = 0;
-                console.log('SSE connected');
+                indicator.className = 'sse-indicator connected';
+                indicator.textContent = '● Trực tiếp';
+                console.log('[SSE] Connected');
             };
 
             source.onmessage = (e) => {
@@ -565,72 +877,113 @@
                     const data = JSON.parse(e.data);
                     if (data.type === 'heartbeat') return;
 
-                    // New event!
-                    events.unshift(data);
-                    renderEvents(true);
-                    showToast(data);
-                    playAlertSound();
+                    // === NEW EVENT FROM PIPELINE ===
+                    addNewEvent(data);
                 } catch (err) {
-                    console.error('SSE parse error:', err);
+                    console.error('[SSE] Parse error:', err);
                 }
             };
 
             source.onerror = () => {
                 source.close();
-                sseRetryCount++;
-                const delay = Math.min(5000, sseRetryCount * 1000);
-                console.log(`SSE reconnecting in ${delay}ms...`);
-                setTimeout(connectSSE, delay);
+                indicator.className = 'sse-indicator disconnected';
+                indicator.textContent = '● Mất kết nối';
+                console.log('[SSE] Disconnected, retrying in 3s...');
+                setTimeout(connectSSE, 3000);
             };
         }
 
         // ==========================================
-        // RENDER
+        // ADD NEW EVENT (from SSE — instant, no refresh)
         // ==========================================
-        function renderEvents(isNew = false) {
+        function addNewEvent(data) {
+            // Avoid duplicates
+            if (events.some(e => e.id === data.id)) return;
+
+            // Add to top
+            events.unshift(data);
+            updateEventCount();
+
+            // Hide empty state
+            document.getElementById('emptyState').style.display = 'none';
+
+            // Prepend card with animation
+            const list = document.getElementById('eventList');
+            const card = createEventCard(data, 0, true);
+            list.insertBefore(card, list.firstChild);
+
+            // Update indices on existing cards
+            list.querySelectorAll('.event-card').forEach((c, i) => {
+                c.setAttribute('data-index', i);
+            });
+
+            // Toast + sound
+            showToast(data);
+            playAlertSound();
+        }
+
+        // ==========================================
+        // RENDER ALL EVENTS (on page load)
+        // ==========================================
+        function renderAllEvents() {
             const list = document.getElementById('eventList');
             const empty = document.getElementById('emptyState');
-            const count = document.getElementById('eventCount');
 
-            count.textContent = events.length;
+            updateEventCount();
 
             if (events.length === 0) {
                 empty.style.display = 'block';
+                list.innerHTML = '';
                 return;
             }
             empty.style.display = 'none';
 
-            list.innerHTML = events.map((ev, i) => {
-                const type = ev.event_type || 'other';
-                const typeLabels = {
-                    fighting: '⚔️ Đánh nhau',
-                    fire: '🔥 Cháy/Lửa',
-                    fall: '🤕 Ngã',
-                    intrusion: '🚪 Xâm nhập',
-                    suspicious: '⚠️ Khả nghi',
-                    other: '📌 Khác'
-                };
-                const conf = Math.round((ev.confidence || 0) * 100);
-                const newClass = (i === 0 && isNew) ? ' new-event' : '';
+            // Build all cards
+            const fragment = document.createDocumentFragment();
+            events.forEach((ev, i) => fragment.appendChild(createEventCard(ev, i, false)));
+            list.innerHTML = '';
+            list.appendChild(fragment);
+        }
 
-                return `
-                    <div class="event-card ${type}${newClass}" onclick="playClip(${i})">
-                        <div class="event-header">
-                            <span class="event-type-badge ${type}">${typeLabels[type] || type}</span>
-                            <span class="event-time">${ev.created_at || ev.start_time || ''}</span>
-                        </div>
-                        <div class="event-desc">${ev.description || 'Không có mô tả'}</div>
-                        <div class="event-meta">
-                            <span>📷 ${ev.camera_id || 'cam0'}</span>
-                            <span>Confidence: ${conf}%</span>
-                            <div class="confidence-bar">
-                                <div class="confidence-fill" style="width:${conf}%; background:${conf >= 80 ? 'var(--accent-green)' : conf >= 60 ? 'var(--accent-orange)' : 'var(--accent-red)'}"></div>
-                            </div>
-                            ${ev.clip_url || ev.clip_path ? '<span>🎬 Có video</span>' : ''}
-                        </div>
+        // ==========================================
+        // CREATE SINGLE EVENT CARD (DOM element)
+        // ==========================================
+        function createEventCard(ev, index, isNew) {
+            const type = ev.event_type || 'other';
+            const conf = Math.round((ev.confidence || 0) * 100);
+            const confColor = conf >= 80 ? 'var(--accent-green)' : conf >= 60 ? 'var(--accent-orange)' : 'var(--accent-red)';
+            const hasClip = ev.clip_url || ev.clip_path;
+
+            const card = document.createElement('div');
+            card.className = `event-card ${type}${isNew ? ' new-event' : ''}`;
+            card.setAttribute('data-index', index);
+            card.setAttribute('data-id', ev.id || '');
+            card.onclick = (e) => {
+                if (e.target.closest('.delete-btn')) return;
+                playClip(parseInt(card.getAttribute('data-index')));
+            };
+
+            card.innerHTML = `
+                <button class="delete-btn" title="Xóa" onclick="deleteEvent(${ev.id})">✕</button>
+                <div class="event-header">
+                    <span class="event-type-badge ${type}">${TYPE_LABELS[type] || type}</span>
+                    <span class="event-time">${ev.created_at || ev.start_time || ''}</span>
+                </div>
+                <div class="event-desc">${escapeHtml(ev.description || '')}</div>
+                <div class="event-meta">
+                    <span>📷 ${ev.camera_id || 'cam0'}</span>
+                    <span>${conf}%</span>
+                    <div class="confidence-bar">
+                        <div class="confidence-fill" style="width:${conf}%; background:${confColor}"></div>
                     </div>
-                `;
-            }).join('');
+                    ${hasClip ? '<span>🎨 Video</span>' : ''}
+                </div>
+            `;
+            return card;
+        }
+
+        function updateEventCount() {
+            document.getElementById('eventCount').textContent = events.length;
         }
 
         // ==========================================
@@ -638,8 +991,9 @@
         // ==========================================
         function playClip(index) {
             const ev = events[index];
-            const clipUrl = ev.clip_url || (ev.clip_path ? '/clips/' + ev.clip_path.split(/[/\\]/).pop() : '');
+            if (!ev) return;
 
+            const clipUrl = ev.clip_url || (ev.clip_path ? '/clips/' + ev.clip_path.split(/[/\\]/).pop() : '');
             const player = document.getElementById('videoPlayer');
             const placeholder = document.getElementById('videoPlaceholder');
             const info = document.getElementById('videoInfo');
@@ -648,34 +1002,37 @@
                 player.src = clipUrl;
                 player.style.display = 'block';
                 placeholder.style.display = 'none';
-                player.play();
+                player.play().catch(() => { });
 
-                info.className = 'video-info visible';
-                info.innerHTML = `<strong>${ev.event_type}</strong> — ${ev.description}<br>
+                info.style.display = 'block';
+                info.innerHTML = `<strong>${TYPE_LABELS[ev.event_type] || ev.event_type}</strong> — ${escapeHtml(ev.description || '')}<br>
                     📷 ${ev.camera_id} | 🕐 ${ev.start_time || ''} - ${ev.end_time || ''}`;
             } else {
-                placeholder.innerHTML = '<p style="color:var(--accent-orange)">Không có video cho sự kiện này</p>';
+                placeholder.innerHTML = '<p style="color:var(--accent-orange)">Không có video</p>';
+                placeholder.style.display = 'block';
+                player.style.display = 'none';
             }
 
-            // Highlight selected card
-            document.querySelectorAll('.event-card').forEach((c, i) => {
-                c.style.borderColor = i === index ? 'var(--accent-blue)' : '';
+            // Highlight selected
+            selectedIndex = index;
+            document.querySelectorAll('.event-card').forEach((c) => {
+                c.classList.toggle('selected', parseInt(c.getAttribute('data-index')) === index);
             });
         }
 
         // ==========================================
-        // TOAST NOTIFICATION
+        // TOAST
         // ==========================================
         function showToast(event) {
             const container = document.getElementById('toastContainer');
             const toast = document.createElement('div');
             toast.className = 'toast';
-            const typeEmoji = { fighting: '⚔️', fire: '🔥', fall: '🤕', intrusion: '🚪', suspicious: '⚠️' };
+            const emoji = { fighting: '⚔️', fire: '🔥', fall: '🤕', intrusion: '🚪', suspicious: '⚠️' };
             toast.innerHTML = `
-                <span class="alert-icon">${typeEmoji[event.event_type] || '🚨'}</span>
+                <span style="font-size:18px">${emoji[event.event_type] || '🚨'}</span>
                 <div>
-                    <strong>${event.event_type?.toUpperCase()}</strong><br>
-                    <span style="font-size:12px;color:var(--text-secondary)">${event.description?.substring(0, 60) || ''}</span>
+                    <strong>${(event.event_type || '').toUpperCase()}</strong><br>
+                    <span style="font-size:11px;color:var(--text-secondary)">${(event.description || '').substring(0, 60)}</span>
                 </div>
             `;
             toast.onclick = () => {
@@ -684,7 +1041,10 @@
                 toast.remove();
             };
             container.appendChild(toast);
-            setTimeout(() => toast.remove(), 5000);
+            setTimeout(() => {
+                toast.classList.add('toast-exit');
+                setTimeout(() => toast.remove(), 300);
+            }, 5000);
         }
 
         // ==========================================
@@ -695,14 +1055,12 @@
                 const ctx = new (window.AudioContext || window.webkitAudioContext)();
                 const osc = ctx.createOscillator();
                 const gain = ctx.createGain();
-                osc.connect(gain);
-                gain.connect(ctx.destination);
-                osc.frequency.value = 880;
-                gain.gain.value = 0.1;
+                osc.connect(gain); gain.connect(ctx.destination);
+                osc.frequency.value = 880; gain.gain.value = 0.1;
                 osc.start();
                 gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.3);
                 osc.stop(ctx.currentTime + 0.3);
-            } catch (e) {}
+            } catch (e) { }
         }
 
         // ==========================================
@@ -713,15 +1071,12 @@
             const btn = document.getElementById('queryBtn');
             const results = document.getElementById('queryResults');
             const question = input.value.trim();
-
             if (!question) return;
 
-            // Show user bubble
             results.innerHTML += `<div class="query-bubble user">${escapeHtml(question)}</div>`;
             input.value = '';
             btn.disabled = true;
 
-            // Show typing
             const typingId = 'typing-' + Date.now();
             results.innerHTML += `<div id="${typingId}" class="typing-indicator"><span></span><span></span><span></span></div>`;
             results.scrollTop = results.scrollHeight;
@@ -733,25 +1088,20 @@
                     body: JSON.stringify({ question })
                 });
                 const data = await res.json();
-
                 document.getElementById(typingId)?.remove();
 
                 let html = `<div class="query-bubble ai">${escapeHtml(data.answer || 'Không có câu trả lời.')}`;
-                if (data.sql) {
-                    html += `<code class="sql-tag">${escapeHtml(data.sql)}</code>`;
-                }
+                if (data.sql) html += `<code class="sql-tag">${escapeHtml(data.sql)}</code>`;
                 html += `</div>`;
                 results.innerHTML += html;
             } catch (e) {
                 document.getElementById(typingId)?.remove();
                 results.innerHTML += `<div class="query-bubble ai" style="border-color:var(--accent-red)">Lỗi: ${e.message}</div>`;
             }
-
             btn.disabled = false;
             results.scrollTop = results.scrollHeight;
         }
 
-        // Enter key
         document.getElementById('queryInput').addEventListener('keydown', (e) => {
             if (e.key === 'Enter') sendQuery();
         });
@@ -765,19 +1115,90 @@
                 const data = await res.json();
                 const dot = document.getElementById('statusDot');
                 const text = document.getElementById('statusText');
+                const state = (data.state || 'idle').toLowerCase();
+                dot.className = 'status-dot ' + state;
+                text.textContent = `${data.state || 'N/A'} | Mem: ${data.memory_size || 0}`;
 
-                dot.className = 'status-dot ' + (data.state || 'idle').toLowerCase();
-                text.textContent = `${data.state || 'N/A'} | Memory: ${data.memory_size || 0}`;
+                // Show current RTSP URL
+                const rtspInput = document.getElementById('rtspInput');
+                if (data.rtsp_url && !rtspInput.value) {
+                    rtspInput.placeholder = data.rtsp_url;
+                }
             } catch (e) {
-                document.getElementById('statusText').textContent = 'Disconnected';
+                document.getElementById('statusText').textContent = 'Offline';
             }
         }
 
+        // ==========================================
+        // UTILS
+        // ==========================================
         function escapeHtml(text) {
             const d = document.createElement('div');
             d.textContent = text;
             return d.innerHTML;
         }
+
+        function clearEvents() {
+            if (!confirm('Xóa tất cả events khỏi màn hình?')) return;
+            events = [];
+            renderAllEvents();
+        }
+
+        // ==========================================
+        // DELETE SINGLE EVENT
+        // ==========================================
+        async function deleteEvent(eventId) {
+            try {
+                const res = await fetch(`/api/events/${eventId}`, { method: 'DELETE' });
+                const data = await res.json();
+                if (data.ok) {
+                    events = events.filter(e => e.id !== eventId);
+                    renderAllEvents();
+                }
+            } catch (e) {
+                console.error('Delete failed:', e);
+            }
+        }
+
+        // ==========================================
+        // CHANGE RTSP URL
+        // ==========================================
+        async function changeRtsp() {
+            const input = document.getElementById('rtspInput');
+            const btn = document.getElementById('rtspBtn');
+            const status = document.getElementById('rtspStatus');
+            const url = input.value.trim();
+
+            if (!url) { status.textContent = '⚠️ Nhập URL RTSP'; return; }
+
+            btn.disabled = true;
+            status.textContent = 'Đang kết nối...';
+            status.style.color = 'var(--accent-cyan)';
+
+            try {
+                const res = await fetch('/api/rtsp', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ url })
+                });
+                const data = await res.json();
+                if (data.ok) {
+                    status.textContent = `✅ Đã chuyển sang: ${data.camera_id}`;
+                    status.style.color = 'var(--accent-green)';
+                } else {
+                    status.textContent = `❌ ${data.error || 'Lỗi'}`;
+                    status.style.color = 'var(--accent-red)';
+                }
+            } catch (e) {
+                status.textContent = `❌ ${e.message}`;
+                status.style.color = 'var(--accent-red)';
+            }
+            btn.disabled = false;
+        }
+
+        document.getElementById('rtspInput').addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') changeRtsp();
+        });
 
         // ==========================================
         // INIT
@@ -788,4 +1209,5 @@
         pollStatus();
     </script>
 </body>
+
 </html>

@@ -2,12 +2,16 @@
 app.py — FastAPI web server only.
 Routes: SSE stream, events API, query API, web UI.
 """
+import os
+os.environ["OPENCV_FFMPEG_LOGLEVEL"] = "-8"
+os.environ["OPENCV_FFMPEG_CAPTURE_OPTIONS"] = "rtsp_transport;tcp"
+os.environ["FFREPORT"] = ""  # Suppress FFmpeg report output
+
 import sys
 import io
 if hasattr(sys.stdout, 'reconfigure'):
     sys.stdout.reconfigure(encoding='utf-8', errors='replace')
 
-import os
 import json
 import asyncio
 import threading
@@ -19,14 +23,14 @@ from fastapi.staticfiles import StaticFiles
 from google.genai import types
 
 from config import gemini_client, GEMINI_MODEL, CLIPS_DIR, BASE_DIR, QUERY_SQL_PROMPT, QUERY_SUMMARY_PROMPT
-from database import get_events, query_sql
+from database import get_events, query_sql, delete_event
 from pipeline import SurveillancePipeline
 
 app = FastAPI(title="Surveillance Intelligence")
 app.mount("/clips", StaticFiles(directory=str(CLIPS_DIR)), name="clips")
+
 # $env:PYTHONUTF8="1"; python -m uvicorn app:app --host 0.0.0.0 --port 8000
-# python -m uvicorn app:app --reload
-# $env:PYTHONUTF8="1"; python -m uvicorn app:app --reload
+
 # === SSE ===
 _sse_queues: list[asyncio.Queue] = []
 _sse_lock = threading.Lock()
@@ -73,6 +77,15 @@ async def list_events(limit: int = 50):
         if e.get("clip_path"):
             e["clip_url"] = f"/clips/{os.path.basename(e['clip_path'])}"
     return events
+
+
+@app.delete("/api/events/{event_id}")
+async def remove_event(event_id: int):
+    """Xóa 1 event theo ID."""
+    ok = delete_event(event_id)
+    if ok:
+        return {"ok": True, "deleted": event_id}
+    return JSONResponse({"ok": False, "error": "Event not found"}, status_code=404)
 
 
 @app.post("/api/query")
@@ -127,9 +140,15 @@ async def ask(request: Request):
 
 @app.get("/api/status")
 async def status():
+    import config
     if _pipeline:
-        return {"state": _pipeline.state.value, "memory_size": len(_pipeline.memory), "running": _pipeline.running}
-    return {"state": "NOT_STARTED", "memory_size": 0, "running": False}
+        return {
+            "state": _pipeline.state.value,
+            "memory_size": len(_pipeline.memory),
+            "running": _pipeline.running,
+            "rtsp_url": config.RTSP_URL,
+        }
+    return {"state": "NOT_STARTED", "memory_size": 0, "running": False, "rtsp_url": config.RTSP_URL}
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -137,15 +156,50 @@ async def index():
     return (BASE_DIR / "templates" / "index.html").read_text(encoding="utf-8")
 
 
+@app.post("/api/rtsp")
+async def change_rtsp(request: Request):
+    """Thay đổi RTSP URL và restart pipeline."""
+    import config
+    body = await request.json()
+    new_url = body.get("url", "").strip()
+    if not new_url:
+        return JSONResponse({"error": "URL không được trống"}, status_code=400)
+
+    global _pipeline
+    # Stop pipeline cũ
+    if _pipeline:
+        _pipeline.stop()
+        import time; time.sleep(1)
+
+    # Cập nhật config
+    config.RTSP_URL = new_url
+    config.CAMERA_ID = new_url.rstrip('/').split('/')[-1] or "cam0"
+
+    # Start pipeline mới
+    _pipeline = SurveillancePipeline(
+        rtsp_url=new_url,
+        camera_id=config.CAMERA_ID,
+        on_event=_push_sse,
+    )
+    threading.Thread(target=_pipeline.start, daemon=True).start()
+    print(f"[App] Pipeline restarted → {new_url}")
+    return {"ok": True, "url": new_url, "camera_id": config.CAMERA_ID}
+
+
 # === Lifecycle ===
 
 @app.on_event("startup")
 async def on_startup():
+    from config import validate_all
     global _pipeline, _loop
     _loop = asyncio.get_running_loop()
+
+    validate_all()  # Check API key + RTSP trước khi chạy
+
     _pipeline = SurveillancePipeline(on_event=_push_sse)
     threading.Thread(target=_pipeline.start, daemon=True).start()
     print("[App] Pipeline started.")
+    print("[App] ➜ Mở trình duyệt: http://localhost:8000")
 
 
 @app.on_event("shutdown")

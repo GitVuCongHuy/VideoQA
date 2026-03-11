@@ -3,7 +3,21 @@ pipeline.py — RTSP orchestration + state machine.
 Kết nối: captioner → detector → database.
 """
 import os
-os.environ["OPENCV_FFMPEG_LOGLEVEL"] = "-8"  # Suppress h264 decode warnings
+import sys
+os.environ["OPENCV_FFMPEG_CAPTURE_OPTIONS"] = "rtsp_transport;tcp"
+
+# Suppress FFmpeg C-level warnings (h264 decode errors từ RTSP)
+# FFmpeg ghi trực tiếp ra fd=2, redirect sang devnull
+_devnull_fd = os.open(os.devnull, os.O_WRONLY)
+_stderr_fd = os.dup(2)  # backup stderr gốc
+
+def _suppress_ffmpeg():
+    """Chặn FFmpeg stderr output."""
+    os.dup2(_devnull_fd, 2)
+
+def _restore_stderr():
+    """Phục hồi stderr cho Python logging."""
+    os.dup2(_stderr_fd, 2)
 
 import cv2
 import time
@@ -15,6 +29,7 @@ from datetime import datetime
 from config import (
     RTSP_URL, CAMERA_ID, TARGET_FPS, MOTION_THRESHOLD,
     EVENT_CHECK_INTERVAL, MIN_CAPTIONS, IDLE_TIMEOUT, COOLDOWN_SECONDS,
+    EVENT_DEDUP_SECONDS,
 )
 from captioner import CaptionMemory, caption_frame
 from detector import detect_events, save_clip
@@ -46,6 +61,7 @@ class SurveillancePipeline:
 
         self._last_motion = 0.0
         self._last_check = 0.0
+        self._recent_events: dict[str, float] = {}  # event_type → last_time (dedup)
 
     # --- Logging ---
 
@@ -87,13 +103,31 @@ class SurveillancePipeline:
             else:
                 self._log("No abnormal events detected.")
 
+    def _is_duplicate(self, event_type: str) -> bool:
+        """Chống spam: không lặp cùng event_type trong EVENT_DEDUP_SECONDS."""
+        now = time.time()
+        last = self._recent_events.get(event_type, 0)
+        if now - last < EVENT_DEDUP_SECONDS:
+            return True
+        self._recent_events[event_type] = now
+        return False
+
     def _handle_events(self, events: list, captions_text: str):
-        self.state = State.ALERT
         frames = self.memory.get_frames()
         paths = self.memory.get_frame_paths()
+        saved_any = False
 
         for ev in events:
-            self._log(f"EVENT: {ev.get('type')} — {ev.get('description')}")
+            etype = ev.get('type', 'unknown')
+
+            # Dedup: bỏ qua nếu vừa báo cùng loại
+            if self._is_duplicate(etype):
+                self._log(f"SKIP (dedup {EVENT_DEDUP_SECONDS}s): {etype}")
+                continue
+
+            saved_any = True
+            self.state = State.ALERT
+            self._log(f"EVENT: {etype} — {ev.get('description')}")
 
             clip = save_clip(frames, self.camera_id,
                              ev.get("start_time", datetime.now().strftime("%H%M%S")))
@@ -105,7 +139,7 @@ class SurveillancePipeline:
                 self.on_event({
                     "id": eid,
                     "camera_id": self.camera_id,
-                    "event_type": ev.get("type", "unknown"),
+                    "event_type": etype,
                     "description": ev.get("description", ""),
                     "confidence": ev.get("confidence", 0),
                     "start_time": ev.get("start_time", ""),
@@ -113,6 +147,9 @@ class SurveillancePipeline:
                     "clip_path": clip,
                     "created_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
                 })
+
+        if not saved_any:
+            return  # Không vào cooldown nếu tất cả bị dedup
 
         self.state = State.COOLDOWN
         threading.Timer(COOLDOWN_SECONDS, self._end_cooldown).start()
@@ -128,7 +165,10 @@ class SurveillancePipeline:
         self.running = True
         threading.Thread(target=self._event_loop, daemon=True).start()
 
-        cap = cv2.VideoCapture(self.rtsp_url)
+        # Mở RTSP với TCP transport (ổn định hơn UDP)
+        cap = cv2.VideoCapture(self.rtsp_url, cv2.CAP_FFMPEG, [
+            cv2.CAP_PROP_OPEN_TIMEOUT_MSEC, 5000,
+        ])
         if not cap.isOpened():
             self._log(f"Cannot connect to {self.rtsp_url}")
             return
@@ -146,7 +186,9 @@ class SurveillancePipeline:
         count = 0
 
         while self.running:
+            _suppress_ffmpeg()
             ret, frame = cap.read()
+            _restore_stderr()
             if not ret:
                 self._log("RTSP disconnected, retrying...")
                 time.sleep(2)
