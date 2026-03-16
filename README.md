@@ -1,130 +1,68 @@
 # 🛡️ Surveillance Intelligence
 
-Hệ thống giám sát camera AI — tự động phát hiện sự kiện bất thường (đánh nhau, cháy nổ, xâm nhập...) từ luồng RTSP và hỏi đáp bằng ngôn ngữ tự nhiên.
+Hệ thống giám sát camera an ninh thông minh tích hợp AI (Vision-Language Models & Large Language Models). 
+Hệ thống kết nối trực tiếp với luồng RTSP của camera, tự động phát hiện các sự kiện bất thường (đánh nhau, cháy, ngã, xâm nhập...) và hỗ trợ truy vấn, hỏi đáp video bằng ngôn ngữ tự nhiên.
+
+![Surveillance Intelligence Dashboard](assets/screenshot.png)
 
 ## ✨ Tính năng chính
 
--  **Phát hiện sự kiện real-time** — đánh nhau, cháy, xâm nhập, hành vi khả nghi
--  **AI Vision + Reasoning** — Gemini VLM mô tả frame, LLM phân tích tìm sự kiện
--  **Hỗ trợ Local Model** — Florence-2, Moondream2, Qwen2-VL, MiniCPM-V, PaliGemma (tự động tải)
--  **Start/Stop linh hoạt** — điều khiển pipeline từ giao diện web
--  **Tự động cắt clip** — MP4 H.264 tương thích browser
--  **Web dashboard** — dark mode, SSE push real-time, thông báo âm thanh
--  **Hỏi đáp tự nhiên** — "Hôm nay có cháy không?" → AI truy vấn DB trả lời
--  **Đổi camera trực tiếp** — nhập RTSP URL trên web, không cần restart
+- **📹 Giám sát RTSP Trực Tiếp (Real-time Streaming):** Xem luồng camera trực tiếp ngay trên Dashboard với độ trễ cực thấp (Zero Latency) qua giao thức MJPEG.
+- **🚨 Phát hiện sự kiện tự động:** Phân tích khung hình từ camera để nhận diện các sự kiện bất thường (Fighting, Fire, Fall, Intrusion, Suspicious) sử dụng trí tuệ nhân tạo (VLM).
+- **🧠 Hỗ trợ Đa Mô Hình (Multi-Model):** Hỗ trợ API Cloud (Google Gemini 2.5) hoặc chạy hoàn toàn nội bộ/Offline bằng các mô hình Local VLM nhẹ nhàng (Florence-2, Moondream2, Qwen2-VL, MiniCPM-V).
+- **💾 Lưu trữ Sự kiện & Video:** Tự động cắt các đoạn clip chứa sự kiện bất thường và lưu trữ log vào cơ sở dữ liệu SQLite để xem lại.
+- **💬 VQA Hỏi Đáp Tự Nhiên (NL to SQL):** Cho phép người dùng gõ câu hỏi tìm kiếm sự kiện bằng tiếng Việt (VD: *"Có sự kiện cháy nào hôm qua không?"*), AI sẽ tự động tra cứu database và trả lời trích xuất thông tin.
 
-## 🚀 Cài đặt (3 bước)
+## ⚙️ Cấu trúc dự án
 
-### Bước 1: Clone và cài dependencies
+- `app.py`: Máy chủ FastAPI xử lý stream mạng, API và Web Socket.
+- `pipeline.py`: Lõi xử lý luồng Video, phân tích Background/Chuyển động và điều phối Workers.
+- `database.py`: Quản lý SQLite Database để lưu sự kiện và thực thi truy vấn.
+- `providers/`: Chứa các bộ xử lý Model cho cả Cloud (Gemini) và Local HuggingFace.
+- `templates/index.html`: Giao diện Dashboard (UI).
+- `config.py`: Các thiết lập mặc định và biến môi trường.
 
+## 🚀 Hướng dẫn Cài đặt & Chạy ứng dụng
+
+### 1. Yêu cầu hệ thống
+- Python 3.10 trở lên.
+- FFmpeg (cần để mở stream RTSP cho OpenCV).
+
+### 2. Cài đặt thư viện
+
+Mở terminal tại thư mục dự án và chạy:
 ```bash
-git clone https://github.com/VuCongHuy/VideoQA.git
-cd VideoQA
+# Tạo môi trường ảo (khuyến nghị)
+python -m venv venv
+venv\Scripts\activate   # Trên Windows
+
+# Cài đặt thư viện cần thiết
 pip install -r requirements.txt
 ```
 
-### Bước 2 (tùy chọn): Cấu hình
-
-**Dùng Gemini API:**
-Tạo file `.env` chứa API key:
+### 3. Cấu hình môi trường (`.env`)
+Tạo (hoặc chỉnh sửa) file `.env` ở thư mục gốc để cấu hình tham số:
 ```env
-GEMINI_API_KEY=your-api-key-here
+# Nếu sử dụng API của Google Gemini
+GEMINI_API_KEY=YOUR_GEMINI_API_KEY_HERE
+
+# URL nguồn Camera
+RTSP_URL=rtsp://127.0.0.1:8554/cam0
+
+# Camera ID (Định danh)
+CAMERA_ID=cam0
 ```
-> 💡 Lấy API key **miễn phí** tại [Google AI Studio](https://aistudio.google.com/apikey)
+> *Lưu ý:* Nếu không dung API, bạn có thể thiết lập mô hình chạy Local (Florence-2, Moondream...) ngay trên giao diện Web.
 
-**Dùng Local Model:**
-Cài thêm PyTorch + Transformers:
-```bash
-pip install torch torchvision --index-url https://download.pytorch.org/whl/cu121
-pip install transformers accelerate sentencepiece protobuf
-# Nếu dùng Qwen2-VL:
-pip install qwen-vl-utils
-```
+### 4. Khởi động hệ thống
 
-### Bước 3: Chạy
-
-```bash
-# Windows PowerShell
-$env:PYTHONUTF8="1"; python -m uvicorn app:app --host 0.0.0.0 --port 8000
-
-# Linux/Mac
+Bật server FastAPI thông qua Uvicorn:
+```powershell
+$env:PYTHONUTF8="1"
 python -m uvicorn app:app --host 0.0.0.0 --port 8000
 ```
 
-Mở trình duyệt: **http://localhost:8000** → Chọn mode (API/Local) → Bấm **Start** 🎉
-
-## 🏗️ Kiến trúc
-
-```
-Camera RTSP → Motion Filter → VLM Caption → Memory Buffer → LLM Detect → SQLite + Clip → Web UI (SSE)
-```
-
-### Provider Pattern (SOLID)
-
-```
-VLMProvider (ABC)           LLMProvider (ABC)
-    ├── GeminiVLM               ├── GeminiLLM
-    └── LocalProvider ──────────┘
-         (Florence-2, Moondream2, Qwen2-VL, MiniCPM-V, PaliGemma)
-```
-
-## 📁 Cấu trúc file
-
-| File/Folder | Chức năng |
-|---|---|
-| `providers/base.py` | Abstract interfaces (VLMProvider, LLMProvider) |
-| `providers/gemini_provider.py` | Gemini API implementation |
-| `providers/local_provider.py` | Local model loaders (5 models) |
-| `providers/model_manager.py` | Download, cache, GPU detection |
-| `config.py` | Settings + prompts |
-| `database.py` | SQLite operations |
-| `captioner.py` | VLM caption + memory buffer |
-| `detector.py` | LLM event detection + keyword fallback + clip |
-| `pipeline.py` | RTSP → state machine orchestration |
-| `app.py` | FastAPI web server + pipeline control |
-| `templates/index.html` | Dashboard UI |
-
-## 🔧 Chế độ hoạt động
-
-### ☁️ Gemini API Mode
-- Dùng API key từ Google AI Studio
-- Captioning + Event Detection + Query đều qua Gemini
-- Nhẹ, không cần GPU
-
-### 💻 Local Model Mode
-- Tải model về máy, chạy offline
-- Models hỗ trợ:
-
-| Model | Kích thước | VRAM | Hỗ trợ hỏi đáp SQL |
-|---|---|---|---|
-| Florence-2 | 0.23B | ~1GB | ❌ |
-| Moondream2 | 1.8B | ~4GB | ❌ |
-| Qwen2-VL 2B | 2B | ~5GB | ✅ |
-| MiniCPM-V 2.6 (Int4) | 2.6B | ~4GB | ✅ |
-| PaliGemma 3B | 3B | ~6GB | ❌ |
-
-> Models không hỗ trợ text-only sẽ dùng keyword detection cho event detection.
-
-## 🔧 Tùy chỉnh
-
-Mở `config.py` để thay đổi:
-
-| Setting | Mô tả | Mặc định |
-|---|---|---|
-| `GEMINI_MODEL` | Model Gemini | `gemini-2.5-flash-lite` |
-| `RTSP_URL` | URL camera RTSP | `rtsp://127.0.0.1:8554/cam0` |
-| `TARGET_FPS` | Frame/giây gửi VLM | `1` |
-| `MOTION_THRESHOLD` | % pixel motion kích hoạt | `5.0` |
-| `EVENT_DEDUP_SECONDS` | Chống spam cùng loại event | `60` |
-| `CAPTION_PROMPT` | Prompt VLM mô tả frame | Xem file |
-| `DETECT_PROMPT` | Prompt LLM detect event | Xem file |
-
-## 📋 Yêu cầu
-
-- Python 3.10+
-- Gemini API key (miễn phí) HOẶC GPU NVIDIA + PyTorch
-- Nguồn RTSP (camera thật hoặc giả lập)
-
-## 📝 License
-
-MIT
+### 5. Sử dụng
+- Mở trình duyệt và truy cập: [http://localhost:8000](http://localhost:8000)
+- Điền đường dẫn RTSP và chọn Mô hình chạy (API hoặc Local).
+- Bấm **Start Pipeline** để bắt đầu giám sát và nhận bản tin trực tiếp.
