@@ -1,27 +1,29 @@
 """
 pipeline.py — RTSP orchestration + state machine.
 Kết nối: captioner → detector → database.
+Nhận providers qua Dependency Injection.
 """
 import os
 import sys
 os.environ["OPENCV_FFMPEG_CAPTURE_OPTIONS"] = "rtsp_transport;tcp"
 
-# Suppress FFmpeg C-level warnings (h264 decode errors từ RTSP)
-# FFmpeg ghi trực tiếp ra fd=2, redirect sang devnull
+# Suppress FFmpeg C-level warnings
 _devnull_fd = os.open(os.devnull, os.O_WRONLY)
-_stderr_fd = os.dup(2)  # backup stderr gốc
+_stderr_fd = os.dup(2)
+
 
 def _suppress_ffmpeg():
-    """Chặn FFmpeg stderr output."""
     os.dup2(_devnull_fd, 2)
 
+
 def _restore_stderr():
-    """Phục hồi stderr cho Python logging."""
     os.dup2(_stderr_fd, 2)
+
 
 import cv2
 import time
 import threading
+import queue
 import numpy as np
 from enum import Enum
 from datetime import datetime
@@ -34,6 +36,7 @@ from config import (
 from captioner import CaptionMemory, caption_frame
 from detector import detect_events, save_clip
 from database import save_event
+from providers.base import VLMProvider, LLMProvider
 
 
 class State(Enum):
@@ -48,12 +51,20 @@ class SurveillancePipeline:
     Pipeline chính: RTSP → Motion → Caption → Detect → Save.
 
     Args:
-        on_event: callback(dict) khi phát hiện event — app.py dùng để push SSE.
+        rtsp_url: URL luồng RTSP
+        camera_id: ID camera
+        vlm_provider: VLM cho captioning
+        llm_provider: LLM cho event detection
+        on_event: callback(dict) khi phát hiện event
     """
 
-    def __init__(self, rtsp_url=RTSP_URL, camera_id=CAMERA_ID, on_event=None):
+    def __init__(self, rtsp_url: str = RTSP_URL, camera_id: str = CAMERA_ID,
+                 vlm_provider: VLMProvider = None, llm_provider: LLMProvider = None,
+                 on_event=None):
         self.rtsp_url = rtsp_url
         self.camera_id = camera_id
+        self.vlm_provider = vlm_provider
+        self.llm_provider = llm_provider
         self.on_event = on_event
         self.memory = CaptionMemory()
         self.state = State.IDLE
@@ -61,7 +72,12 @@ class SurveillancePipeline:
 
         self._last_motion = 0.0
         self._last_check = 0.0
-        self._recent_events: dict[str, float] = {}  # event_type → last_time (dedup)
+        self._recent_events: dict[str, float] = {}
+        
+        # Throttling & Queue cho VLM
+        self._vlm_queue = queue.Queue(maxsize=1)
+        self._last_vlm_call = 0.0
+        self._vlm_cooldown = 1.0 / TARGET_FPS  # seconds between VLM calls
 
     # --- Logging ---
 
@@ -96,7 +112,7 @@ class SurveillancePipeline:
                 continue
 
             self._log(f"LLM analyzing {self.memory.new_count} new captions...")
-            events = detect_events(text, self.camera_id)
+            events = detect_events(text, self.camera_id, self.llm_provider)
 
             if events:
                 self._handle_events(events, text)
@@ -104,7 +120,6 @@ class SurveillancePipeline:
                 self._log("No abnormal events detected.")
 
     def _is_duplicate(self, event_type: str) -> bool:
-        """Chống spam: không lặp cùng event_type trong EVENT_DEDUP_SECONDS."""
         now = time.time()
         last = self._recent_events.get(event_type, 0)
         if now - last < EVENT_DEDUP_SECONDS:
@@ -120,7 +135,6 @@ class SurveillancePipeline:
         for ev in events:
             etype = ev.get('type', 'unknown')
 
-            # Dedup: bỏ qua nếu vừa báo cùng loại
             if self._is_duplicate(etype):
                 self._log(f"SKIP (dedup {EVENT_DEDUP_SECONDS}s): {etype}")
                 continue
@@ -149,7 +163,7 @@ class SurveillancePipeline:
                 })
 
         if not saved_any:
-            return  # Không vào cooldown nếu tất cả bị dedup
+            return
 
         self.state = State.COOLDOWN
         threading.Timer(COOLDOWN_SECONDS, self._end_cooldown).start()
@@ -159,22 +173,68 @@ class SurveillancePipeline:
             self.state = State.ACTIVE
             self._log("Cooldown ended, resuming.")
 
+    # --- Background thread: VLM Captioning Worker ---
+
+    def _vlm_worker(self):
+        self._log("VLM Worker started.")
+        consecutive_errors = 0
+        while self.running:
+            try:
+                frame = self._vlm_queue.get(timeout=1.0)
+            except queue.Empty:
+                continue
+
+            # API Rate limiting
+            now = time.time()
+            time_since_last = now - self._last_vlm_call
+            if time_since_last < self._vlm_cooldown:
+                time.sleep(self._vlm_cooldown - time_since_last)
+
+            try:
+                self._last_vlm_call = time.time()
+                entry = caption_frame(frame, self.camera_id, self.vlm_provider)
+                consecutive_errors = 0
+
+                # Bỏ qua nếu là resource_exhausted hoặc error
+                if "[VLM Error]" in entry.caption:
+                    self._log(f"VLM Error: {entry.caption[:100]}")
+                    if "429" in entry.caption or "RESOURCE_EXHAUSTED" in entry.caption:
+                        self._log("429 RESOURCE_EXHAUSTED. Backing off for 10s...")
+                        time.sleep(10.0)
+                else:
+                    self.memory.add(entry)
+                    self._log(f"Caption: {entry.caption[:80]}...")
+
+            except Exception as e:
+                self._log(f"Exception in VLM Worker: {e}")
+                consecutive_errors += 1
+                time.sleep(min(2 ** consecutive_errors, 30))  # Exponential backoff
+            finally:
+                self._vlm_queue.task_done()
+        self._log("VLM Worker stopped.")
+
     # --- Main loop ---
 
     def start(self):
+        """Start pipeline (blocking). Gọi trong thread riêng."""
+        if not self.vlm_provider or not self.llm_provider:
+            self._log("❌ VLM/LLM provider chưa được set!")
+            return
+
         self.running = True
         threading.Thread(target=self._event_loop, daemon=True).start()
+        threading.Thread(target=self._vlm_worker, daemon=True).start()
 
-        # Mở RTSP với TCP transport (ổn định hơn UDP)
         cap = cv2.VideoCapture(self.rtsp_url, cv2.CAP_FFMPEG, [
             cv2.CAP_PROP_OPEN_TIMEOUT_MSEC, 5000,
         ])
         if not cap.isOpened():
             self._log(f"Cannot connect to {self.rtsp_url}")
+            self.running = False
             return
 
         fps = cap.get(cv2.CAP_PROP_FPS)
-        if fps <= 0 or fps != fps:  # NaN check
+        if fps <= 0 or fps != fps:
             fps = 25.0
         skip = max(1, int(fps / TARGET_FPS))
 
@@ -183,6 +243,7 @@ class SurveillancePipeline:
         )
 
         self._log(f"Started | {self.rtsp_url} | {TARGET_FPS}fps | threshold={MOTION_THRESHOLD}%")
+        self._log(f"VLM: {self.vlm_provider.get_name()} | LLM: {self.llm_provider.get_name()}")
         count = 0
 
         while self.running:
@@ -212,9 +273,10 @@ class SurveillancePipeline:
                     self.state = State.ACTIVE
                     self._log(f"Motion {motion:.1f}% → ACTIVE")
 
-                entry = caption_frame(small, self.camera_id)
-                self.memory.add(entry)
-                self._log(f"Caption: {entry.caption[:80]}...")
+                # Chỉ cho vào queue nếu queue đang trống (vứt frame cũ dồn ứ nếu có)
+                if self._vlm_queue.empty():
+                    self._vlm_queue.put(small)
+                    
             else:
                 if (self.state == State.ACTIVE
                         and now - self._last_motion > IDLE_TIMEOUT):
@@ -225,4 +287,6 @@ class SurveillancePipeline:
         self._log("Pipeline stopped.")
 
     def stop(self):
+        """Stop pipeline gracefully."""
         self.running = False
+        self._log("Stopping...")

@@ -1,3 +1,4 @@
+# Core
 fastapi
 uvicorn
 google-genai
@@ -7,3 +8,12 @@ Pillow
 imageio
 imageio-ffmpeg
 av
+
+# Local models (cài khi muốn dùng local mode)
+# pip install torch torchvision --index-url https://download.pytorch.org/whl/cu121
+# torch
+# transformers
+# accelerate
+# sentencepiece
+# protobuf
+# qwen-vl-utils    # Chỉ cần cho Qwen2-VL

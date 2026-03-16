@@ -1,5 +1,6 @@
 """
 captioner.py — VLM caption per-frame + rolling memory buffer.
+Sử dụng VLMProvider (Dependency Injection) thay vì hardcode Gemini.
 """
 import time
 import threading
@@ -10,9 +11,8 @@ import cv2
 import numpy as np
 from PIL import Image
 
-from config import gemini_client, GEMINI_MODEL, MEMORY_TTL, FRAMES_DIR, CAPTION_PROMPT
-
-
+from config import MEMORY_TTL, FRAMES_DIR, CAPTION_PROMPT
+from providers.base import VLMProvider
 
 
 @dataclass
@@ -90,8 +90,9 @@ _frame_counter = 0
 _frame_lock = threading.Lock()
 
 
-def caption_frame(frame: np.ndarray, camera_id: str = "cam0") -> CaptionEntry:
-    """Gọi Gemini VLM để caption 1 frame. Trả về CaptionEntry."""
+def caption_frame(frame: np.ndarray, camera_id: str,
+                  vlm_provider: VLMProvider) -> CaptionEntry:
+    """Gọi VLM provider để caption 1 frame. Trả về CaptionEntry."""
     global _frame_counter
 
     # Save frame
@@ -101,18 +102,11 @@ def caption_frame(frame: np.ndarray, camera_id: str = "cam0") -> CaptionEntry:
     frame_path = str(FRAMES_DIR / f"{camera_id}_{count:06d}.jpg")
     cv2.imwrite(frame_path, frame)
 
-    # VLM call
+    # VLM call qua provider
     rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
     pil_img = Image.fromarray(rgb)
 
-    try:
-        resp = gemini_client.models.generate_content(
-            model=GEMINI_MODEL,
-            contents=[pil_img, CAPTION_PROMPT],
-        )
-        caption = resp.text.strip()
-    except Exception as e:
-        caption = f"[VLM Error] {e}"
+    caption = vlm_provider.caption(pil_img, CAPTION_PROMPT)
 
     return CaptionEntry(
         timestamp=time.time(),
