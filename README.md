@@ -18,9 +18,18 @@ Hệ thống giám sát camera an ninh thông minh tích hợp AI (Vision-Langua
 - Python 3.10+
 - FFmpeg (để đọc luồng RTSP)
 
-**2. Cài đặt thư viện**
+**2. Cài đặt thư viện cơ bản**
 ```bash
 pip install -r requirements.txt
+```
+
+*(Tùy chọn) Nếu bạn muốn chạy các mô hình AI trực tiếp trên máy (Local Models) thay vì dùng API của Gemini, bạn cần cài đặt thêm thư viện Deep Learning:*
+```bash
+# 1. Cài đặt PyTorch hỗ trợ GPU (CUDA 12.1)
+pip install torch torchvision --index-url https://download.pytorch.org/whl/cu121
+
+# 2. Cài đặt các thư viện bổ trợ cho AI
+pip install transformers accelerate sentencepiece protobuf bitsandbytes>=0.46.1
 ```
 
 **3. Cấu hình môi trường**

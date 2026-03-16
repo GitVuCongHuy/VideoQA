@@ -70,14 +70,14 @@ class ModelManager:
 
     @staticmethod
     def is_downloaded(model_key: str) -> bool:
-        """Kiểm tra model đã được tải về HuggingFace cache chưa."""
+        """Kiểm tra toàn bộ model weights đã tải về HuggingFace cache chưa."""
         if model_key not in MODEL_REGISTRY:
             return False
         hf_id = MODEL_REGISTRY[model_key]["hf_id"]
         try:
-            from transformers import AutoConfig
-            AutoConfig.from_pretrained(hf_id, local_files_only=True,
-                                       trust_remote_code=True)
+            from huggingface_hub import snapshot_download
+            # local_files_only=True sẽ ném lỗi nếu thiếu bất kì file weights/config nào
+            snapshot_download(repo_id=hf_id, local_files_only=True)
             return True
         except Exception:
             return False
@@ -168,7 +168,7 @@ class ModelManager:
     def check_dependencies() -> dict:
         """Kiểm tra các dependencies cần thiết cho local models."""
         deps = {}
-        for pkg in ["torch", "transformers", "accelerate", "Pillow"]:
+        for pkg in ["torch", "transformers", "accelerate", "Pillow", "bitsandbytes"]:
             try:
                 __import__(pkg if pkg != "Pillow" else "PIL")
                 deps[pkg] = True

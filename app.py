@@ -138,7 +138,7 @@ async def start_pipeline(request: Request):
         # Check if model is downloaded
         if not ModelManager.is_downloaded(model_key):
             # Start download in background, then auto-start pipeline
-            _push_sse({"type": "system", "message": f"Đang tải model {MODEL_REGISTRY[model_key]['name']}..."})
+            _push_sse({"type": "system", "message": f"⏳ Đang tải {MODEL_REGISTRY[model_key]['name']}... (Hệ thống đang quét file nếu tải dở, vui lòng chờ vài phút không tắt trang)"})
             _download_thread = threading.Thread(
                 target=_download_and_start,
                 args=(model_key, rtsp_url, camera_id),
@@ -194,6 +194,9 @@ def _load_and_start(model_key: str, rtsp_url: str, camera_id: str):
         _start_pipeline_thread(rtsp_url, camera_id)
         _push_sse({"type": "pipeline_started"})
     except Exception as e:
+        import traceback
+        traceback.print_exc()
+        print(f"[App] Lỗi load model: {e}")
         _push_sse({"type": "system", "message": f"❌ Lỗi load model: {e}"})
 
 

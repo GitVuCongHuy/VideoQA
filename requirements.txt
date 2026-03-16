@@ -16,4 +16,5 @@ av
 # accelerate
 # sentencepiece
 # protobuf
-# qwen-vl-utils    # Chỉ cần cho Qwen2-VL
+# bitsandbytes>=0.46.1  # Cần thiết để chạy các model nén int4 (vd: MiniCPM-V-2.6-int4)
+# qwen-vl-utils         # Chỉ cần cho Qwen2-VL
